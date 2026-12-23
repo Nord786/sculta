@@ -23,6 +23,12 @@ pub struct ExportSettings {
     /// Auto-smooth angle in degrees for parts still on the built-in default; `Some(0.0)` makes
     /// them flat. `None` keeps the built-in default.
     pub smooth_deg: Option<f64>,
+    /// Keep the vertex and index layout of GLB files when only vertex positions change: one vertex
+    /// per polygon corner, quads always split from their first corner, no merging of moved copies.
+    /// Polygons with more than four sides are still triangulated by shape, so a concave one may
+    /// be cut differently in another pose. Evaluating one script at different parameter values then
+    /// gives poses that can be blended vertex by vertex (motion blur, morph targets).
+    pub fixed_topology: bool,
 }
 
 /// Options for the glTF 2.0 writers.
@@ -238,6 +244,7 @@ fn write_glb_nodes_with_mode(
         deduplicate: false,
         preserve_node_names: true,
         by_corner,
+        fixed_topology: opts.settings.fixed_topology,
         ..Default::default()
     };
     let glb = write_scene_glb_bytes_with_options(&wrapped, opts.unit, scene_opts)?;
@@ -261,9 +268,11 @@ pub fn write_glb_bytes_opts_named(
     opts: &GlbOptions,
     name: &str,
 ) -> Result<Vec<u8>, String> {
-    let glb = match prepare_mesh(mesh, &opts.settings) {
+    let fixed = opts.settings.fixed_topology;
+    let prepared = prepare_mesh(mesh, &opts.settings);
+    let glb = match prepared.or_else(|| fixed.then(|| (mesh.clone(), Vec3::ZERO))) {
         None => write_named_glb_bytes(mesh, opts.yup, opts.unit, name)?,
-        Some((m, pivot)) if pivot == Vec3::ZERO => {
+        Some((m, pivot)) if pivot == Vec3::ZERO && !fixed => {
             write_named_glb_bytes(&m, opts.yup, opts.unit, name)?
         }
         Some((m, _)) => {

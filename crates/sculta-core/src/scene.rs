@@ -1746,6 +1746,7 @@ impl Scene {
         {
             opts.deduplicate = false;
         }
+        opts.fixed_topology |= self.export_settings.fixed_topology;
         let glb = crate::export::write_grouped_scene_glb(
             &nodes,
             self.unit,

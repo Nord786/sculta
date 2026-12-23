@@ -610,6 +610,7 @@ fn pivot_and_smoothing_settings_apply_on_conversion() {
     opts.export_settings = ExportSettings {
         pivot: Pivot::Base,
         smooth_deg: Some(0.0),
+        ..Default::default()
     };
     let (gltf, _) = convert_bytes(&stl, Format::Stl, Format::Gltf, &opts).expect("stl -> gltf");
     let root: serde_json::Value = serde_json::from_slice(&gltf).expect("valid gltf json");

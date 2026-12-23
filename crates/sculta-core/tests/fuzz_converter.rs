@@ -456,6 +456,7 @@ fn fuzz_250_random_multi_hop_format_chains_preserve_geometry_and_units() {
                 } else {
                     Some(45.0)
                 },
+                ..Default::default()
             };
             opts.parts = if rng.usize(2) == 0 {
                 PartMode::Preserve

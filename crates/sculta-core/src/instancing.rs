@@ -812,6 +812,8 @@ pub struct GlbSceneOptions {
     /// Keep separate polygon corners instead of welding vertices across distinct faces
     /// (default `false`; triangles from the same polygon still share corners).
     pub by_corner: bool,
+    /// See [`crate::ExportSettings::fixed_topology`]; also turns `deduplicate` off.
+    pub fixed_topology: bool,
 }
 
 impl Default for GlbSceneOptions {
@@ -822,6 +824,7 @@ impl Default for GlbSceneOptions {
             gpu_instancing: false,
             preserve_node_names: false,
             by_corner: false,
+            fixed_topology: false,
         }
     }
 }
@@ -835,6 +838,7 @@ impl GlbSceneOptions {
             gpu_instancing: true,
             preserve_node_names: false,
             by_corner: false,
+            fixed_topology: false,
         }
     }
 }

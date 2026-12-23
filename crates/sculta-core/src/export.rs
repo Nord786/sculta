@@ -687,7 +687,7 @@ fn compute_group_tangents(
 /// strictly unit-length normals for compact, engine-clean glTF 2.0 export.
 /// Positions are scaled by `scale` (`unit.meters_per_unit()`) to glTF metres.
 fn pack_glb_primitives(mesh: &PolyMesh, yup: bool, scale: f64) -> Vec<PackedGlbPrim> {
-    pack_glb_primitives_with_mode(mesh, yup, scale, false)
+    pack_glb_primitives_with_mode(mesh, yup, scale, false, false)
 }
 
 fn pack_glb_primitives_with_mode(
@@ -695,7 +695,9 @@ fn pack_glb_primitives_with_mode(
     yup: bool,
     scale: f64,
     by_corner: bool,
+    fixed_topology: bool,
 ) -> Vec<PackedGlbPrim> {
+    let by_corner = by_corner || fixed_topology;
     let pos_quant = 1e6 / scale.clamp(1e-12, 1.0);
     let conv = |p: Vec3| -> [f32; 3] {
         if yup {
@@ -876,7 +878,11 @@ fn pack_glb_primitives_with_mode(
                 .get(sr.id as usize)
                 .is_some_and(crate::analytic::AnalyticSurface::is_valid)
         });
-        let tri_corners = mesh.triangulate_face_corners(fi);
+        let tri_corners = if fixed_topology && f.verts.len() == 4 {
+            [[0, 1, 2], [0, 2, 3]].into_iter().collect()
+        } else {
+            mesh.triangulate_face_corners(fi)
+        };
         let is_quad_face = f.verts.len() == 4 && tri_corners.len() == 2;
         let prim_tri_before = (grp.indices.len() / 3) as u32;
         let mut emitted_for_face = 0u32;
@@ -971,16 +977,20 @@ fn pack_glb_primitives_with_mode(
                         (p[2] as f64 * pos_quant).round() as i64,
                     ]
                 };
-                let key = (
-                    pos_key,
-                    [
-                        (n[0] as f64 * 1e4).round() as i64,
-                        (n[1] as f64 * 1e4).round() as i64,
-                        (n[2] as f64 * 1e4).round() as i64,
-                    ],
-                    uv_key,
-                    col_key,
-                );
+                let key = if fixed_topology {
+                    (pos_key, [0; 3], [0; 2], [0; 4])
+                } else {
+                    (
+                        pos_key,
+                        [
+                            (n[0] as f64 * 1e4).round() as i64,
+                            (n[1] as f64 * 1e4).round() as i64,
+                            (n[2] as f64 * 1e4).round() as i64,
+                        ],
+                        uv_key,
+                        col_key,
+                    )
+                };
                 if (grp.keys.len() + 1) * 2 > grp.slots.len() {
                     grp.grow_table();
                 }
@@ -1587,7 +1597,7 @@ pub(crate) fn write_grouped_scene_glb(
     }
 
     let (prototypes, instances): (Vec<&std::sync::Arc<PolyMesh>>, Vec<DedupInstance<'_>>) =
-        if opts.deduplicate {
+        if opts.deduplicate && !opts.fixed_topology {
             let dedup = deduplicate_scene_nodes(nodes);
             (dedup.prototypes, dedup.instances)
         } else {
@@ -1636,7 +1646,8 @@ pub(crate) fn write_grouped_scene_glb(
     for (pi, arc_mesh) in prototypes.iter().enumerate() {
         let mesh = arc_mesh.as_ref();
         let has_mats = !mesh.materials.is_empty();
-        let packed = pack_glb_primitives_with_mode(mesh, opts.yup, k, opts.by_corner);
+        let packed =
+            pack_glb_primitives_with_mode(mesh, opts.yup, k, opts.by_corner, opts.fixed_topology);
         if packed.is_empty() {
             continue;
         }
